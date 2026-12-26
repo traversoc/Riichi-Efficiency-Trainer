@@ -15,7 +15,10 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:6px;back
 .t.sel{outline:3px solid #ffc83d;transform:translateY(-4px)}
 span.t{width:26px;height:38px;font-size:15px;vertical-align:middle;margin:1px}span.t small{font-size:11px}
 .tsumo{margin-left:12px}
-.box{background:var(--card);border-radius:10px;padding:12px;margin:10px 0;white-space:pre-wrap}
+.box{background:var(--card);border-radius:10px;padding:12px;margin:10px 0}
+.box p{margin:0 0 10px}.nw{white-space:nowrap}
+.dia{display:flex;align-items:center;gap:4px;margin:6px 0}.dia .g{display:flex;gap:1px;flex:var(--n) 1 0;min-width:0;max-width:calc(var(--n)*28px)}
+.dia span.t{flex:1 1 0;width:auto;min-width:0;height:auto;aspect-ratio:26/38;margin:0;font-size:clamp(9px,3.2vw,15px)}.dia span.t small{font-size:.75em}
 #msg{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);padding:8px;border-radius:8px}#msg:empty{display:none}
 </style></head><body>
 <div id="msg" role="status"></div><main id="app"></main><nav id="nav" hidden></nav>
@@ -29,7 +32,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const say=(t,keep)=>{$('#msg').textContent=t;if(!keep)setTimeout(()=>$('#msg').textContent='',4000)};
 let db,probs=[],view='study',mode='auto',order='order',idx=0,q=null,pending=[];
 let tf=true;try{tf=localStorage.tf!=='0'}catch{}
-
+ 
 // ---- tiles ----
 const tiles=str=>{const out=[];for(const [,d,s] of str.matchAll(/(\d+)([mpsz])/g))for(const n of d)out.push(n+s);return out};
 const rank=t=>'mpsz'.indexOf(t[1])*10+(t[0]==='0'?5.1:+t[0]);
@@ -51,15 +54,25 @@ function face(t){const n=+t[0],s=t[1];
  return '一二三四五六七八九'[(n||5)-1]+'<small>萬</small>'}
 const tile=(t,tag='span',extra='')=>`<${tag} class="t ${t[1]} ${t[0]==='0'?'r':''} ${extra}" data-t="${t}" aria-label="${t}">${face(t)}</${tag}>`;
 const row=a=>a.map(t=>tile(t)).join('');
-const rich=(text,T)=>esc(text).replace(/\[([0-9mpsz +]+)\]/g,(_,g)=>g.split('+').map(x=>row(sort(tiles(x).map(t=>tx(t,T))))).join(' + '));
-
+// explanation: one paragraph per line; tile notation, tagged or not, follows the transform
+function rich(text,T){
+ const one=String.raw`(?:\[[0-9mpsz +,]+\]|\b(?:\d+[mps]|[1-7]+z)\b)`, unit=new RegExp(`${one}(?:[ \\t]*\\+?[ \\t]*${one})*`,'g');
+ const words={m:'manzu',p:'pinzu',s:'souzu'};
+ const plain=x=>esc(x).replace(/\b(manzu|pinzu|souzu)\b/gi,w=>words[T.map[w[0].toLowerCase()]]);
+ const draw=u=>{const g=u.split('+').map(x=>sort(tiles(x).map(t=>tx(t,T)))).filter(a=>a.length);
+  if(g.length===1&&g[0].length<4)return `<span class="nw">${row(g[0])}</span>`;
+  return `<span class="dia">${g.map(a=>`<span class="g" style="--n:${a.length}">${row(a)}</span>`).join('<b>+</b>')}</span>`};
+ return String(text??'').replace(/\s*\+\s*/g,' + ').split(/\n+/).map(l=>l.trim().replace(/[ \t\u3000]+/g,' ')).filter(Boolean).map(l=>{
+  let out='',at=0;for(const m of l.matchAll(unit)){out+=plain(l.slice(at,m.index))+draw(m[0]);at=m.index+m[0].length}
+  return `<p>${out+plain(l.slice(at))}</p>`}).join('')}
+ 
 // ---- transforms ----
 const same={map:{m:'m',p:'p',s:'s'},rev:false};
-function randomT(){const a=['m','p','s'].sort(()=>Math.random()-.5);return{map:{m:a[0],p:a[1],s:a[2]},rev:Math.random()<.5}}
+function randomT(){let a,rev;do{a=['m','p','s'].sort(()=>Math.random()-.5);rev=Math.random()<.5}while(!rev&&a.join('')==='mps');return{map:{m:a[0],p:a[1],s:a[2]},rev}}
 function tx(t,T){if(t[1]==='z')return t;const n=+t[0];return (T.rev&&n?10-n:n)+T.map[t[1]]}
 function step(t,by){const n=+t[0]||5,[lo,len]=t[1]!=='z'?[1,9]:n<5?[1,4]:[5,3];return (lo+(n-lo+by+len)%len)+t[1]}
 const dora=(ind,T)=>!T.rev||ind[1]==='z'?tx(ind,T):step(tx(step(ind,1),T),-1);
-
+ 
 // ---- checking ----
 function check(o){const e=[],hand=String(o.hand||'').trim(),h=tiles(hand),ans=o.answers||[],count={};
  if(!valid(hand))e.push('Hand notation is invalid (e.g. 123m456p789s11z).');
@@ -72,7 +85,7 @@ function check(o){const e=[],hand=String(o.hand||'').trim(),h=tiles(hand),ans=o.
  return e}
 const clean=o=>({hand:String(o.hand||'').trim(),answers:o.answers||[],explanation:o.explanation||'',source:o.source||'',seat:o.seat||null,round:o.round||null,turn:o.turn?String(o.turn):null,dora:o.doraIndicator||null,card:o.card||null});
 const out=p=>({...clean({...p,doraIndicator:p.dora})  ,doraIndicator:p.dora});
-
+ 
 // ---- cloud ----
 async function cloud(promise,doing){say(doing,true);
  try{const r=await promise;if(r.error)throw r.error;say('');return r.data}
@@ -80,7 +93,7 @@ async function cloud(promise,doing){say(doing,true);
 async function load(){const all=[];for(let i=0;;i+=1000){const d=await cloud(db.from('problems').select('*').order('created_at').order('id').range(i,i+999),'Syncing…');all.push(...d);if(d.length<1000)break}probs=all}
 async function update(p,changes){const d=await cloud(db.from('problems').update({...changes,updated_at:new Date().toISOString()}).eq('id',p.id).eq('updated_at',p.updated_at).select(),'Saving…');
  if(!d.length){await load();say('Not saved: this problem changed on another device. Reloaded it.',true);throw Error('stale')}Object.assign(p,d[0])}
-
+ 
 // ---- study ----
 const due=()=>probs.filter(p=>p.card&&new Date(p.card.due)<=new Date()).sort((a,b)=>new Date(a.card.due)-new Date(b.card.due));
 const fresh=()=>probs.filter(p=>!p.card);
@@ -103,7 +116,7 @@ function study(){
  return h+`<h2>${q.right?'Correct':'Incorrect'}</h2><p>Answer: ${row(p.answers.map(t=>tx(t,U)))}</p><div class="box">${rich(p.explanation,U)||'No explanation saved.'}</div><p>${esc(p.source)}</p>
  <button id="orig">${q.orig?'Show as practised':'Show original'}</button>
  <div class="row">${q.m==='all'?'<button class="main" id="skip">Next problem</button>':rates.map((r,i)=>`<button data-rate="${i+1}">${r}</button>`).join('')+(q.right?'':'<button id="undo">I mis-tapped</button>')}</div>`}
-
+ 
 // ---- other screens ----
 let editing=null;
 function add(){const p=editing||{answers:[]},f=(k,l,v)=>`<label>${l}<input id="${k}" value="${esc(v)}" autocapitalize="off"></label>`;
@@ -117,13 +130,13 @@ const login=()=>`<h2>Sign in</h2><label>Email<input id="email" type="email"></la
 function render(){app.innerHTML={study,add,library,settings}[view]();
  $('#nav').innerHTML=[['study','Study'],['add','Add'],['library','Library'],['settings','Settings']].map(([k,l])=>`<button data-view="${k}" class="${view===k?'on':''}">${l}</button>`).join('')}
 async function go(v){view=v;await load();if(v==='study')next();render()}
-
+ 
 function preview(text){const raw=[JSON.parse(text)].flat(),key=o=>[o.hand,[...o.answers].sort(),o.source].join('|'),seen=new Set(probs.map(key));
  pending=[];
  $('#list').innerHTML=raw.map(o=>{const c=clean(o),e=check(c.dora?{...c,doraIndicator:c.dora}:c),dup=!e.length&&seen.has(key(c));
   if(!e.length&&!dup){pending.push(c);seen.add(key(c))}
   return `<div class="box">${valid(c.hand)?row(sort(tiles(c.hand))):esc(c.hand)}<br>Answer: ${esc(c.answers.join(' '))} ${c.dora?'| Dora indicator '+esc(c.dora):''}<br>${rich(c.explanation,same)}${o.unsure?.length?'<br><b>Check: '+esc([].concat(o.unsure).join('; '))+'</b>':''}${e.length?'<br><b>Will not import: '+esc(e.join(' '))+'</b>':''}${dup?'<br><b>Already in library</b>':''}</div>`}).join('')+`<button class="main" id="import">Save ${pending.length} problems</button>`}
-
+ 
 // ---- events ----
 let busy=false;
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||busy)return;busy=true;
@@ -156,9 +169,10 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='tf'){tf=t.checked;try{localStorage.tf=tf?'1':'0'}catch{}}
  if(t.id==='order'){order=t.value;idx=0;next();render()}
  if(t.id==='file'&&t.files[0])$('#json').value=await t.files[0].text()});
-
+ 
 if(URL_.startsWith('YOUR'))app.innerHTML='<p>Add your Supabase URL and key near the top of the script in index.html.</p>';
 else{db=window.supabase.createClient(URL_,KEY);
  const {data}=await db.auth.getSession();
  if(data.session){$('#nav').hidden=false;go('study').catch(()=>{})}else app.innerHTML=login()}
 </script></body></html>
+ 

@@ -17,8 +17,8 @@ span.t{width:26px;height:38px;font-size:15px;vertical-align:middle;margin:1px}sp
 .tsumo{margin-left:12px}
 .box{background:var(--card);border-radius:10px;padding:12px;margin:10px 0}
 .box p{margin:0 0 10px}.nw{white-space:nowrap}
-.dia{display:flex;align-items:center;gap:4px;margin:6px 0}.dia .g{display:flex;gap:1px;flex:var(--n) 1 0;min-width:0;max-width:calc(var(--n)*28px)}
-.dia span.t{flex:1 1 0;width:auto;min-width:0;height:auto;aspect-ratio:26/38;margin:0;font-size:clamp(9px,3.2vw,15px)}.dia span.t small{font-size:.75em}
+.dia{display:inline-flex;align-items:center;gap:3px;max-width:100%;vertical-align:middle;margin:2px 1px}.dia .g{display:flex;align-items:center;gap:1px;flex:0 1 auto;min-width:0}
+.dia span.t{flex:0 1 26px;width:26px;min-width:0;height:auto;aspect-ratio:26/38;margin:0;font-size:clamp(9px,3.2vw,15px)}.dia span.t small{font-size:.75em}
 #msg{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);padding:8px;border-radius:8px}#msg:empty{display:none}
 </style></head><body>
 <div id="msg" role="status"></div><main id="app"></main><nav id="nav" hidden></nav>
@@ -32,7 +32,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const say=(t,keep)=>{$('#msg').textContent=t;if(!keep)setTimeout(()=>$('#msg').textContent='',4000)};
 let db,probs=[],view='study',mode='auto',order='order',idx=0,q=null,pending=[];
 let tf=true;try{tf=localStorage.tf!=='0'}catch{}
- 
+
 // ---- tiles ----
 const tiles=str=>{const out=[];for(const [,d,s] of str.matchAll(/(\d+)([mpsz])/g))for(const n of d)out.push(n+s);return out};
 const rank=t=>'mpsz'.indexOf(t[1])*10+(t[0]==='0'?5.1:+t[0]);
@@ -60,19 +60,19 @@ function rich(text,T){
  const words={m:'manzu',p:'pinzu',s:'souzu'};
  const plain=x=>esc(x).replace(/\b(manzu|pinzu|souzu)\b/gi,w=>words[T.map[w[0].toLowerCase()]]);
  const draw=u=>{const g=u.split('+').map(x=>sort(tiles(x).map(t=>tx(t,T)))).filter(a=>a.length);
+  if(!g.length)return esc(u);
   if(g.length===1&&g[0].length<4)return `<span class="nw">${row(g[0])}</span>`;
   return `<span class="dia">${g.map(a=>`<span class="g" style="--n:${a.length}">${row(a)}</span>`).join('<b>+</b>')}</span>`};
  return String(text??'').replace(/\s*\+\s*/g,' + ').split(/\n+/).map(l=>l.trim().replace(/[ \t\u3000]+/g,' ')).filter(Boolean).map(l=>{
   let out='',at=0;for(const m of l.matchAll(unit)){out+=plain(l.slice(at,m.index))+draw(m[0]);at=m.index+m[0].length}
   return `<p>${out+plain(l.slice(at))}</p>`}).join('')}
- 
+
 // ---- transforms ----
 const same={map:{m:'m',p:'p',s:'s'},rev:false};
 function randomT(){let a,rev;do{a=['m','p','s'].sort(()=>Math.random()-.5);rev=Math.random()<.5}while(!rev&&a.join('')==='mps');return{map:{m:a[0],p:a[1],s:a[2]},rev}}
 function tx(t,T){if(t[1]==='z')return t;const n=+t[0];return (T.rev&&n?10-n:n)+T.map[t[1]]}
 function step(t,by){const n=+t[0]||5,[lo,len]=t[1]!=='z'?[1,9]:n<5?[1,4]:[5,3];return (lo+(n-lo+by+len)%len)+t[1]}
-const dora=(ind,T)=>!T.rev||ind[1]==='z'?tx(ind,T):step(tx(step(ind,1),T),-1);
- 
+
 // ---- checking ----
 function check(o){const e=[],hand=String(o.hand||'').trim(),h=tiles(hand),ans=o.answers||[],count={};
  if(!valid(hand))e.push('Hand notation is invalid (e.g. 123m456p789s11z).');
@@ -81,11 +81,14 @@ function check(o){const e=[],hand=String(o.hand||'').trim(),h=tiles(hand),ans=o.
   for(const k in count)if(count[k]>4)e.push(`More than four of ${k}.`)}
  if(!ans.length)e.push('Enter at least one answer.');
  ans.forEach(a=>{if(!h.includes(a))e.push(`Answer ${a} is not in the hand.`)});
- if(o.doraIndicator&&!/^([0-9][mps]|[1-7]z)$/.test(o.doraIndicator))e.push('Dora indicator must be one tile, like 7s.');
+ if(o.dora&&!ONE.test(o.dora))e.push('Dora must be one tile, like 8s.');
  return e}
-const clean=o=>({hand:String(o.hand||'').trim(),answers:o.answers||[],explanation:o.explanation||'',source:o.source||'',seat:o.seat||null,round:o.round||null,turn:o.turn?String(o.turn):null,dora:o.doraIndicator||null,card:o.card||null});
-const out=p=>({...clean({...p,doraIndicator:p.dora})  ,doraIndicator:p.dora});
- 
+const ONE=/^([0-9][mps]|[1-7]z)$/;
+// older backups and converter output give the indicator: turn it into the dora
+const doraOf=o=>o.dora_tile||o.dora||(ONE.test(o.doraIndicator)?step(o.doraIndicator,1):o.doraIndicator)||null;
+const clean=o=>({hand:String(o.hand||'').trim(),answers:o.answers||[],explanation:o.explanation||'',source:o.source||'',seat:o.seat||null,round:o.round||null,turn:o.turn?String(o.turn):null,dora_tile:doraOf(o),card:o.card||null});
+const out=p=>{const{dora_tile,...r}=clean(p);return{...r,dora:dora_tile}};
+
 // ---- cloud ----
 async function cloud(promise,doing){say(doing,true);
  try{const r=await promise;if(r.error)throw r.error;say('');return r.data}
@@ -93,7 +96,7 @@ async function cloud(promise,doing){say(doing,true);
 async function load(){const all=[];for(let i=0;;i+=1000){const d=await cloud(db.from('problems').select('*').order('created_at').order('id').range(i,i+999),'Syncing…');all.push(...d);if(d.length<1000)break}probs=all}
 async function update(p,changes){const d=await cloud(db.from('problems').update({...changes,updated_at:new Date().toISOString()}).eq('id',p.id).eq('updated_at',p.updated_at).select(),'Saving…');
  if(!d.length){await load();say('Not saved: this problem changed on another device. Reloaded it.',true);throw Error('stale')}Object.assign(p,d[0])}
- 
+
 // ---- study ----
 const due=()=>probs.filter(p=>p.card&&new Date(p.card.due)<=new Date()).sort((a,b)=>new Date(a.card.due)-new Date(b.card.due));
 const fresh=()=>probs.filter(p=>!p.card);
@@ -102,25 +105,26 @@ function next(){const m=mode==='auto'?(due().length?'due':fresh().length?'new':'
  if(m==='all'&&order==='fsrs')list.sort((a,b)=>new Date(a.card?.due||0)-new Date(b.card?.due||0));
  const p=m!=='all'?list[0]:order==='random'?list[Math.random()*list.length|0]:list[idx++%(list.length||1)];
  if(!p){q=null;return}
- const T=tf?randomT():same,h=tiles(p.hand).map(t=>tx(t,T)),i=Math.random()*14|0,drawn=h.splice(i,1)[0];
- q={p,m,T,hand:sort(h),drawn,pick:null,done:false,orig:false}}
+ const T=tf?randomT():same,o=tiles(p.hand),i=Math.random()*14|0,first=o.splice(i,1)[0];
+ q={p,m,T,hand:sort(o.map(t=>tx(t,T))),drawn:tx(first,T),ohand:sort(o),odrawn:first,pick:null,done:false,orig:false}}
+const shown=()=>q.orig?[...q.ohand,q.odrawn]:[...q.hand,q.drawn];
 function study(){
  const tabs=[['auto','Auto'],['due',`Due ${due().length}`],['new',`New ${fresh().length}`],['all','All']].map(([k,l])=>`<button data-mode="${k}" class="${mode===k?'on':''}">${l}</button>`).join('');
  let h=`<div class="row">${tabs}${mode==='all'?`<select id="order">${[['order','In order'],['random','Random'],['fsrs','By schedule']].map(([k,l])=>`<option value="${k}" ${order===k?'selected':''}>${l}</option>`).join('')}</select>`:''}</div>`;
  if(!q)return h+(probs.length?`<p>Nothing in this list.</p><button class="main" data-mode="all">Practise all problems</button>`:`<p>No problems yet.</p><button class="main" data-view="add">Add a problem</button> <button data-view="settings">Import problems</button>`);
- const {p,T}=q,U=q.orig?same:T,hand=q.orig?sort(tiles(p.hand)):[...q.hand,q.drawn];
+ const {p,T}=q,U=q.orig?same:T,hand=shown();
  const info=[p.round&&`Round ${p.round}`,p.seat&&`Seat ${p.seat}`,p.turn&&`Turn ${p.turn}`].filter(Boolean).map(esc).join(', ');
- h+=`<div>${info} ${p.dora?'Dora indicator '+tile(dora(p.dora,U)):''}</div><div class="hand">${hand.map((t,i)=>tile(t,'button',(i===13&&!q.orig?'tsumo ':'')+(q.pick===i?'sel':''))).join('')}</div>`;
- if(!q.done)return h+`<button class="main" id="go" ${q.pick===null?'disabled':''}>Discard selected tile</button>`;
+ h+=`<div>${info} ${p.dora_tile?'Dora '+tile(tx(p.dora_tile,U))+' (indicator '+tile(step(tx(p.dora_tile,U),-1))+')':''}</div><div class="hand">${hand.map((t,i)=>tile(t,'button',(i===13?'tsumo ':'')+(q.pick===i?'sel':''))).join('')}</div>`;
+ if(!q.done)return h+`<button id="orig">${q.orig?'Show as practised':'Show original'}</button>`+` <button class="main" id="go" ${q.pick===null?'disabled':''}>Discard selected tile</button>`;
  const rates=q.right?['Again','Hard','Good','Easy']:['Again'];
  return h+`<h2>${q.right?'Correct':'Incorrect'}</h2><p>Answer: ${row(p.answers.map(t=>tx(t,U)))}</p><div class="box">${rich(p.explanation,U)||'No explanation saved.'}</div><p>${esc(p.source)}</p>
  <button id="orig">${q.orig?'Show as practised':'Show original'}</button>
  <div class="row">${q.m==='all'?'<button class="main" id="skip">Next problem</button>':rates.map((r,i)=>`<button data-rate="${i+1}">${r}</button>`).join('')+(q.right?'':'<button id="undo">I mis-tapped</button>')}</div>`}
- 
+
 // ---- other screens ----
 let editing=null;
 function add(){const p=editing||{answers:[]},f=(k,l,v)=>`<label>${l}<input id="${k}" value="${esc(v)}" autocapitalize="off"></label>`;
- return `<h2>${editing?'Edit problem':'Add problem'}</h2>${f('hand','Hand (14 tiles)',p.hand)}<div id="pv"></div>${f('answers','Correct discards, e.g. 4z or 1m 9p',p.answers.join(' '))}<label>Explanation (tag tiles like [34m])<textarea id="explanation" rows="6">${esc(p.explanation)}</textarea></label>${f('source','Source (optional)',p.source)}${f('doraIndicator','Dora indicator (optional)',p.dora)}${f('seat','Seat wind (optional)',p.seat)}${f('round','Round wind (optional)',p.round)}${f('turn','Turn (optional)',p.turn)}<button class="main" id="save">Save problem</button>`}
+ return `<h2>${editing?'Edit problem':'Add problem'}</h2>${f('hand','Hand (14 tiles)',p.hand)}<div id="pv"></div>${f('answers','Correct discards, e.g. 4z or 1m 9p',p.answers.join(' '))}<label>Explanation (tag tiles like [34m])<textarea id="explanation" rows="6">${esc(p.explanation)}</textarea></label>${f('source','Source (optional)',p.source)}${f('dora','Dora tile (optional, not the indicator)',p.dora_tile)}${f('seat','Seat wind (optional)',p.seat)}${f('round','Round wind (optional)',p.round)}${f('turn','Turn (optional)',p.turn)}<button class="main" id="save">Save problem</button>`}
 const library=()=>`<h2>Library (${probs.length})</h2>`+probs.map((p,i)=>`<div class="box">${row(sort(tiles(p.hand)))}<br>Answer ${row(p.answers)} ${esc(p.source)}<br>${p.card?`Reviews: ${p.card.reps}. Next: ${new Date(p.card.due).toLocaleDateString()}`:'New'}<br><button data-edit="${i}">Edit</button> <button data-del="${i}">Delete</button></div>`).join('');
 const settings=()=>`<h2>Settings</h2><label><input type="checkbox" id="tf" style="width:auto" ${tf?'checked':''}> Shuffle suits and reverse ranks</label>
 <h3>Backup</h3><button id="export">Export backup</button>
@@ -130,13 +134,13 @@ const login=()=>`<h2>Sign in</h2><label>Email<input id="email" type="email"></la
 function render(){app.innerHTML={study,add,library,settings}[view]();
  $('#nav').innerHTML=[['study','Study'],['add','Add'],['library','Library'],['settings','Settings']].map(([k,l])=>`<button data-view="${k}" class="${view===k?'on':''}">${l}</button>`).join('')}
 async function go(v){view=v;await load();if(v==='study')next();render()}
- 
+
 function preview(text){const raw=[JSON.parse(text)].flat(),key=o=>[o.hand,[...o.answers].sort(),o.source].join('|'),seen=new Set(probs.map(key));
  pending=[];
- $('#list').innerHTML=raw.map(o=>{const c=clean(o),e=check(c.dora?{...c,doraIndicator:c.dora}:c),dup=!e.length&&seen.has(key(c));
+ $('#list').innerHTML=raw.map(o=>{const c=clean(o),e=check({...c,dora:c.dora_tile}),dup=!e.length&&seen.has(key(c));
   if(!e.length&&!dup){pending.push(c);seen.add(key(c))}
-  return `<div class="box">${valid(c.hand)?row(sort(tiles(c.hand))):esc(c.hand)}<br>Answer: ${esc(c.answers.join(' '))} ${c.dora?'| Dora indicator '+esc(c.dora):''}<br>${rich(c.explanation,same)}${o.unsure?.length?'<br><b>Check: '+esc([].concat(o.unsure).join('; '))+'</b>':''}${e.length?'<br><b>Will not import: '+esc(e.join(' '))+'</b>':''}${dup?'<br><b>Already in library</b>':''}</div>`}).join('')+`<button class="main" id="import">Save ${pending.length} problems</button>`}
- 
+  return `<div class="box">${valid(c.hand)?row(sort(tiles(c.hand))):esc(c.hand)}<br>Answer: ${esc(c.answers.join(' '))} ${c.dora_tile?'| Dora '+esc(c.dora_tile):''}<br>${rich(c.explanation,same)}${o.unsure?.length?'<br><b>Check: '+esc([].concat(o.unsure).join('; '))+'</b>':''}${e.length?'<br><b>Will not import: '+esc(e.join(' '))+'</b>':''}${dup?'<br><b>Already in library</b>':''}</div>`}).join('')+`<button class="main" id="import">Save ${pending.length} problems</button>`}
+
 // ---- events ----
 let busy=false;
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||busy)return;busy=true;
@@ -145,13 +149,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(d.view){editing=null;await go(d.view)}
  else if(d.mode){mode=d.mode;idx=0;next();render()}
  else if(d.t&&q&&!q.done&&view==='study'){q.pick=[...b.parentNode.children].indexOf(b);render()}
- else if(b.id==='go'){const t=[...q.hand,q.drawn][q.pick];q.right=q.p.answers.map(a=>tx(a,q.T)).includes(t);q.done=true;render()}
+ else if(b.id==='go'){const t=shown()[q.pick];q.right=q.p.answers.map(a=>tx(a,q.orig?same:q.T)).includes(t);q.done=true;render()}
  else if(b.id==='undo'){q.done=false;q.pick=null;render()}
  else if(b.id==='orig'){q.orig=!q.orig;q.pick=null;render()}
  else if(b.id==='skip'){next();render()}
  else if(d.rate){const card=sched.next(q.p.card||createEmptyCard(),new Date(),+d.rate).card;card.rating=+d.rate;
   await update(q.p,{card});const when=new Date(card.due).toLocaleString();await go('study');say('Next review: '+when)}
- else if(b.id==='save'){const o={};for(const k of ['hand','explanation','source','doraIndicator','seat','round','turn'])o[k]=$('#'+k).value.trim();
+ else if(b.id==='save'){const o={};for(const k of ['hand','explanation','source','dora','seat','round','turn'])o[k]=$('#'+k).value.trim();
   o.answers=$('#answers').value.split(/[\s,]+/).filter(Boolean);const e=check(o);if(e.length)return say(e.join(' '),true);
   const row_=clean(o);
   if(editing){delete row_.card;await update(editing,row_);editing=null;await go('library')}
@@ -169,10 +173,9 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='tf'){tf=t.checked;try{localStorage.tf=tf?'1':'0'}catch{}}
  if(t.id==='order'){order=t.value;idx=0;next();render()}
  if(t.id==='file'&&t.files[0])$('#json').value=await t.files[0].text()});
- 
+
 if(URL_.startsWith('YOUR'))app.innerHTML='<p>Add your Supabase URL and key near the top of the script in index.html.</p>';
 else{db=window.supabase.createClient(URL_,KEY);
  const {data}=await db.auth.getSession();
  if(data.session){$('#nav').hidden=false;go('study').catch(()=>{})}else app.innerHTML=login()}
 </script></body></html>
- 

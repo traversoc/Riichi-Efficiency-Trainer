@@ -23,7 +23,7 @@ span.t{width:26px;height:38px;font-size:15px;vertical-align:middle;margin:1px}sp
 <script type="module">
 import {fsrs,createEmptyCard} from 'https://cdn.jsdelivr.net/npm/ts-fsrs@4.7.1/+esm';
 // Fill in these two values from Supabase (Project Settings > API)
-const URL_='YOUR_SUPABASE_URL', KEY='YOUR_PUBLISHABLE_KEY';
+const URL_='https://vdsfqnbfiktflxvwnlvl.supabase.co', KEY='sb_publishable_FHo-5pTua3BiLnhTdKNqDw_TkyifQ0Z';
 const $=s=>document.querySelector(s), app=$('#app'), sched=fsrs();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const say=(t,keep)=>{$('#msg').textContent=t;if(!keep)setTimeout(()=>$('#msg').textContent='',4000)};

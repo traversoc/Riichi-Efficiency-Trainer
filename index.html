@@ -11,7 +11,7 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:6px;back
 .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
 .hand{display:flex;flex-wrap:wrap;gap:2px;padding:10px 6px;background:var(--felt);border-radius:10px;margin:8px 0}
 .t{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:max(30px,calc((100% - 30px)/8));max-width:40px;height:52px;padding:0;background:#fffdf4;color:#14302a;border:0;border-bottom:3px solid #c9bd94;border-radius:5px;font:700 20px/1.1 serif}
-.t small{font-size:14px}.m small{color:var(--red)}.p{color:#1c4f91}.s{color:#17703f}.r{color:var(--red)}
+.t small{font-size:14px}.t svg{width:88%;height:92%;pointer-events:none}.m small{color:var(--red)}.p{color:#1c4f91}.s{color:#17703f}.r{color:var(--red)}
 .t.sel{outline:3px solid #ffc83d;transform:translateY(-4px)}
 span.t{width:26px;height:38px;font-size:15px;vertical-align:middle;margin:1px}span.t small{font-size:11px}
 .tsumo{margin-left:12px}
@@ -23,7 +23,7 @@ span.t{width:26px;height:38px;font-size:15px;vertical-align:middle;margin:1px}sp
 <script type="module">
 import {fsrs,createEmptyCard} from 'https://cdn.jsdelivr.net/npm/ts-fsrs@4.7.1/+esm';
 // Fill in these two values from Supabase (Project Settings > API)
-const URL_='https://vdsfqnbfiktflxvwnlvl.supabase.co', KEY='sb_publishable_FHo-5pTua3BiLnhTdKNqDw_TkyifQ0Z';
+const URL_='YOUR_SUPABASE_URL', KEY='YOUR_PUBLISHABLE_KEY';
 const $=s=>document.querySelector(s), app=$('#app'), sched=fsrs();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const say=(t,keep)=>{$('#msg').textContent=t;if(!keep)setTimeout(()=>$('#msg').textContent='',4000)};
@@ -35,9 +35,20 @@ const tiles=str=>{const out=[];for(const [,d,s] of str.matchAll(/(\d+)([mpsz])/g
 const rank=t=>'mpsz'.indexOf(t[1])*10+(t[0]==='0'?5.1:+t[0]);
 const sort=a=>[...a].sort((x,y)=>rank(x)-rank(y));
 const valid=s=>/^(\d+[mps]|[1-7]+z)+$/.test(s);
+// pin and sou tile art, drawn in a 30x44 box
+const R='#c22f3d',B='#1c4f91',G='#17703f',pts=s=>s.split(' ').map(v=>v.split(',').map(Number));
+function pinArt(n){const red=n===0;n=n||5;
+ const [r,p,reds]=[[11,'15,22',[0]],[7,'15,11 15,33',[1]],[5.5,'7,9 15,22 23,35',[1]],[6,'8,11 22,11 8,33 22,33',[]],[5.5,'8,9 22,9 15,22 8,35 22,35',[2]],[5.3,'8,8 22,8 8,25 22,25 8,37 22,37',[2,3,4,5]],[4.3,'6,6 15,10 24,14 9,27 21,27 9,38 21,38',[3,4,5,6]],[5,'9,6 21,6 9,17 21,17 9,28 21,28 9,39 21,39',[]],[4.5,'5,9 15,9 25,9 5,22 15,22 25,22 5,35 15,35 25,35',[3,4,5]]][n-1];
+ return pts(p).map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${red||reds.includes(i)?R:B}"/><circle cx="${x}" cy="${y}" r="${r*.4}" fill="none" stroke="#fffdf4" stroke-width="1"/>`).join('')}
+function souArt(n){const red=n===0;n=n||5;
+ if(n===1)return `<path d="M11 27L3 41M13 29L9 43M15 29L15 42" stroke="${G}" stroke-width="3"/><ellipse cx="16" cy="24" rx="8" ry="10" fill="${G}"/><circle cx="18" cy="11" r="6" fill="${R}"/><path d="M23 9l6 3-6 2z" fill="${B}"/><circle cx="19" cy="10" r="1.5" fill="#fff"/>`;
+ const [h,p]=[[17,'15,12 15,32'],[17,'15,12 8,32 22,32'],[17,'8,12 22,12 8,32 22,32'],[17,'6,12 24,12 15,22 6,32 24,32'],[17,'5,12 15,12 25,12 5,32 15,32 25,32'],[11,'15,8 6,23 15,23 25,23 6,36 15,36 25,36'],[17,'4,12 11,12,-32 19,12,32 26,12 4,32 11,32,32 19,32,-32 26,32'],[12,'5,8 15,8 25,8 5,22 15,22 25,22 5,36 15,36 25,36']][n-2];
+ const reds={5:[2],7:[0],9:[1,4,7]}[n]||[];
+ return pts(p).map(([x,y,a=0],i)=>`<g transform="rotate(${a} ${x} ${y})"><rect x="${x-2.5}" y="${y-h/2}" width="5" height="${h}" rx="2" fill="${red||reds.includes(i)?R:G}"/><path d="M${x-2.5} ${y}h5" stroke="#fffdf4"/></g>`).join('')}
 function face(t){const n=+t[0],s=t[1];
+ if(s==='p'||s==='s')return `<svg viewBox="0 0 30 44" aria-hidden="true">${(s==='p'?pinArt:souArt)(n)}</svg>`;
  if(s==='z')return `<b class="${n===7?'r':n===6?'s':''}">${'東南西北白發中'[n-1]}</b>`;
- return (s==='m'?'一二三四五六七八九'[(n||5)-1]:n||5)+`<small>${{m:'萬',p:'筒',s:'索'}[s]}</small>`}
+ return '一二三四五六七八九'[(n||5)-1]+'<small>萬</small>'}
 const tile=(t,tag='span',extra='')=>`<${tag} class="t ${t[1]} ${t[0]==='0'?'r':''} ${extra}" data-t="${t}" aria-label="${t}">${face(t)}</${tag}>`;
 const row=a=>a.map(t=>tile(t)).join('');
 const rich=(text,T)=>esc(text).replace(/\[([0-9mpsz +]+)\]/g,(_,g)=>g.split('+').map(x=>row(sort(tiles(x).map(t=>tx(t,T))))).join(' + '));
@@ -107,7 +118,7 @@ function render(){app.innerHTML={study,add,library,settings}[view]();
  $('#nav').innerHTML=[['study','Study'],['add','Add'],['library','Library'],['settings','Settings']].map(([k,l])=>`<button data-view="${k}" class="${view===k?'on':''}">${l}</button>`).join('')}
 async function go(v){view=v;await load();if(v==='study')next();render()}
 
-function preview(text){const raw=JSON.parse(text),key=o=>[o.hand,[...o.answers].sort(),o.source].join('|'),seen=new Set(probs.map(key));
+function preview(text){const raw=[JSON.parse(text)].flat(),key=o=>[o.hand,[...o.answers].sort(),o.source].join('|'),seen=new Set(probs.map(key));
  pending=[];
  $('#list').innerHTML=raw.map(o=>{const c=clean(o),e=check(c.dora?{...c,doraIndicator:c.dora}:c),dup=!e.length&&seen.has(key(c));
   if(!e.length&&!dup){pending.push(c);seen.add(key(c))}

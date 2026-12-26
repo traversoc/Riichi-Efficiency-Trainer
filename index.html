@@ -58,7 +58,10 @@ const row=a=>a.map(t=>tile(t)).join('');
 function rich(text,T){
  const one=String.raw`(?:\[[0-9mpsz +,]+\]|\b(?:\d+[mps]|[1-7]+z)\b)`, unit=new RegExp(`${one}(?:[ \\t]*\\+?[ \\t]*${one})*`,'g');
  const words={m:'manzu',p:'pinzu',s:'souzu'};
- const plain=x=>esc(x).replace(/\b(manzu|pinzu|souzu)\b/gi,w=>words[T.map[w[0].toLowerCase()]]);
+ // {678} marks tile ranks with no suit: mirrored when ranks are reversed
+ const flip=d=>T.rev?[...d].map(n=>+n?10-n:n).sort().join(''):d;
+ const ranks=c=>{const r=c.replace(/\d+/g,flip).replace(/(\d)([-–])(\d)/g,(m,a,h,b)=>T.rev&&a>b?b+h+a:m);return T.mark?`<u>${r}</u>`:r};
+ const plain=x=>esc(x).replace(/\{([0-9 ,\-–]+)\}/g,(_,c)=>ranks(c)).replace(/\b(manzu|pinzu|souzu)\b/gi,w=>words[T.map[w[0].toLowerCase()]]);
  const draw=u=>{const g=u.split('+').map(x=>sort(tiles(x).map(t=>tx(t,T)))).filter(a=>a.length);
   if(!g.length)return esc(u);
   if(g.length===1&&g[0].length<4)return `<span class="nw">${row(g[0])}</span>`;
@@ -139,7 +142,7 @@ function preview(text){const raw=[JSON.parse(text)].flat(),key=o=>[o.hand,[...o.
  pending=[];
  $('#list').innerHTML=raw.map(o=>{const c=clean(o),e=check({...c,dora:c.dora_tile}),dup=!e.length&&seen.has(key(c));
   if(!e.length&&!dup){pending.push(c);seen.add(key(c))}
-  return `<div class="box">${valid(c.hand)?row(sort(tiles(c.hand))):esc(c.hand)}<br>Answer: ${esc(c.answers.join(' '))} ${c.dora_tile?'| Dora '+esc(c.dora_tile):''}<br>${rich(c.explanation,same)}${o.unsure?.length?'<br><b>Check: '+esc([].concat(o.unsure).join('; '))+'</b>':''}${e.length?'<br><b>Will not import: '+esc(e.join(' '))+'</b>':''}${dup?'<br><b>Already in library</b>':''}</div>`}).join('')+`<button class="main" id="import">Save ${pending.length} problems</button>`}
+  return `<div class="box">${valid(c.hand)?row(sort(tiles(c.hand))):esc(c.hand)}<br>Answer: ${esc(c.answers.join(' '))} ${c.dora_tile?'| Dora '+esc(c.dora_tile):''}<br>${rich(c.explanation,{...same,mark:true})}${o.unsure?.length?'<br><b>Check: '+esc([].concat(o.unsure).join('; '))+'</b>':''}${e.length?'<br><b>Will not import: '+esc(e.join(' '))+'</b>':''}${dup?'<br><b>Already in library</b>':''}</div>`}).join('')+`<button class="main" id="import">Save ${pending.length} problems</button>`}
 
 // ---- events ----
 let busy=false;

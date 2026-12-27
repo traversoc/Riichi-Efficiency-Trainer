@@ -1,0 +1,52 @@
+instruction:
+Convert the attached pages of a Japanese mahjong book into JSON
+for my study app. Output one JSON array in square brackets [ ],
+even for one problem, in a single code block with no other text.
+
+If the book/pdf uploaded pesents several consecutive problems/subchapters with the exact same problem, summarize the explanation from all and combine into one entry. Do not create multiple entries of the exact same problem just with different explanations
+
+
+[
+  {"source": "page and section", "hand": "3467m0568p3478s44z",
+   "answers": ["4z"], "seat": null, "round": null, "turn": null,
+   "dora": null, "explanation": "English", "unsure": []}
+]
+
+TILES
+m, p, s; honors 1z-7z (E S W N, white, green, red);
+red fives are 0m, 0p, 0s.
+
+DORA
+"dora" is the actual dora tile, NOT the indicator. If the book
+shows indicator 7s, write "8s". Never mention the indicator or
+dead wall in the explanation; refer only to the dora.
+
+OPEN HANDS AND KANS
+Put calls after the concealed tiles in "hand".
+Open chi, pon or kan: square brackets, with * right after the
+digit of the sideways tile. Pon from left [7*77z], across
+[77*7z], right [777*z]. Chi: called tile first, e.g. [4*23m].
+If the direction isn't shown, leave out the *.
+Closed kan: round brackets, e.g. (1111z).
+A kan counts as 3 toward the 14.
+"answers" must be concealed tiles.
+
+EXPLANATION
+The app changes suits and reverses ranks, so every reference to
+a specific tile must be a tag with its suit:
+-- A rank with no particular suit goes in curly braces:
+  "{678} sanshoku", "the {36} wait", "draw a {7}"
+- A specific suited tile still uses a tag: [7p], [36s]
+- Never put counts in braces (6 blocks, 2 han, turn 3)
+
+If the suit isn't clear from context, list it in "unsure".
+Avoid wording that reversal would break, such as "higher side"
+or "the upper shape"; name the tiles instead.
+Counts stay as plain numbers (6 blocks, 2 han, turn 3).
+Keep each diagram as one tag, or groups as [34m + 67m], inside
+the sentence where it belongs.
+
+Use null for anything not printed. Never guess: list doubts in
+"unsure". Check that each hand has 14 tiles. Translate the whole
+explanation using standard mahjong terms.
+

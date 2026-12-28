@@ -31,6 +31,11 @@ Closed kan: round brackets, e.g. (1111z).
 A kan counts as 3 toward the 14.
 "answers" must be concealed tiles.
 
+CONTEXT
+Copy the problem's header into the fields. "[West Player, Turn 1]"
+or [西家 1巡目] becomes "seat": "W", "turn": 1. Fill "round" only
+if printed. End "source" with the problem label, e.g. "Prob. B".
+
 EXPLANATION
 The app changes suits and reverses ranks, so every reference to
 a specific tile must be a tag with its suit:

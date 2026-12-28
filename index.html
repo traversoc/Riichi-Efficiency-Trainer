@@ -24,6 +24,7 @@ button{cursor:pointer;transition:transform .08s,filter .08s}button:active:not(:d
 .meld{display:inline-flex;gap:1px;margin-left:8px;align-items:flex-end}
 .meld span.t.side{transform:translateY(6px) rotate(-90deg);margin:1px 7px}
 .meld span.t.back{background:#d99a2b;border-bottom-color:#a87316}
+.prob{border:2px solid var(--red);border-radius:12px;padding:0 6px;margin:8px 0}.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 2px 0}.head b{background:var(--ink);color:var(--bg);border-radius:6px;padding:2px 10px}
 </style></head><body>
 <div id="msg" role="status"></div><main id="app"></main><nav id="nav" hidden></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -36,7 +37,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 let timer;const say=(t,keep)=>{clearTimeout(timer);$('#msg').textContent=t;if(t&&!t.endsWith('…'))timer=setTimeout(()=>$('#msg').textContent='',keep?8000:4000)};
 let db,probs=[],view='study',mode='auto',order='order',idx=0,q=null,pending=[];
 let tf=true;try{tf=localStorage.tf!=='0'}catch{}
-
+ 
 // ---- tiles ----
 const tiles=str=>{const out=[];for(const [,d,s] of str.matchAll(/(\d+)([mpsz])/g))for(const n of d)out.push(n+s);return out};
 const rank=t=>'mpsz'.indexOf(t[1])*10+(t[0]==='0'?5.1:+t[0]);
@@ -73,13 +74,13 @@ function rich(text,T){
  return String(text??'').replace(/\s*\+\s*/g,' + ').split(/\n+/).map(l=>l.trim().replace(/[ \t\u3000]+/g,' ')).filter(Boolean).map(l=>{
   let out='',at=0;for(const m of l.matchAll(unit)){out+=plain(l.slice(at,m.index))+draw(m[0]);at=m.index+m[0].length}
   return `<p>${out+plain(l.slice(at))}</p>`}).join('')}
-
+ 
 // ---- transforms ----
 const same={map:{m:'m',p:'p',s:'s'},rev:false};
 function randomT(){let a,rev;do{a=['m','p','s'].sort(()=>Math.random()-.5);rev=Math.random()<.5}while(!rev&&a.join('')==='mps');return{map:{m:a[0],p:a[1],s:a[2]},rev}}
 function tx(t,T){if(t[1]==='z')return t;const n=+t[0];return (T.rev&&n?10-n:n)+T.map[t[1]]}
 function step(t,by){const n=+t[0]||5,[lo,len]=t[1]!=='z'?[1,9]:n<5?[1,4]:[5,3];return (lo+(n-lo+by+len)%len)+t[1]}
-
+ 
 // ---- checking ----
 // calls are written in square brackets: 466m30578p799s[777z]
 // a * after a digit marks the sideways (called) tile: [77*7z] = called from across
@@ -111,7 +112,7 @@ const ONE=/^([0-9][mps]|[1-7]z)$/;
 const doraOf=o=>o.dora_tile||o.dora||(ONE.test(o.doraIndicator)?step(o.doraIndicator,1):o.doraIndicator)||null;
 const clean=o=>({hand:String(o.hand||'').trim(),answers:o.answers||[],explanation:o.explanation||'',source:o.source||'',seat:o.seat||null,round:o.round||null,turn:o.turn?String(o.turn):null,dora_tile:doraOf(o),card:o.card||null});
 const out=p=>{const{dora_tile,...r}=clean(p);return{...r,dora:dora_tile}};
-
+ 
 // ---- cloud ----
 async function cloud(promise,doing){say(doing,true);
  try{const r=await promise;if(r.error)throw r.error;say('');return r.data}
@@ -119,7 +120,7 @@ async function cloud(promise,doing){say(doing,true);
 async function load(){const all=[];for(let i=0;;i+=1000){const d=await cloud(db.from('problems').select('*').order('created_at').order('id').range(i,i+999),'Syncing…');all.push(...d);if(d.length<1000)break}probs=all}
 async function update(p,changes){const d=await cloud(db.from('problems').update({...changes,updated_at:new Date().toISOString()}).eq('id',p.id).eq('updated_at',p.updated_at).select(),'Saving…');
  if(!d.length){await load();say('Not saved: this problem changed on another device. Reloaded it.',true);throw Error('stale')}Object.assign(p,d[0])}
-
+ 
 // ---- study ----
 const due=()=>probs.filter(p=>p.card&&new Date(p.card.due)<=new Date()).sort((a,b)=>new Date(a.card.due)-new Date(b.card.due));
 const fresh=()=>probs.filter(p=>!p.card);
@@ -131,19 +132,23 @@ function next(){const m=mode==='auto'?(due().length?'due':fresh().length?'new':'
  const T=tf?randomT():same,o=closed(p.hand),i=Math.random()*o.length|0,first=o.splice(i,1)[0];
  q={p,m,T,hand:sort(o.map(t=>tx(t,T))),drawn:tx(first,T),ohand:sort(o),odrawn:first,pick:null,done:false,orig:false}}
 const shown=()=>q.orig?[...q.ohand,q.odrawn]:[...q.hand,q.drawn];
+// book-style header: "Prob. B [West Player, Turn 1]". Only the problem label is taken from the source, so the lesson title gives nothing away
+const WIND={e:'East',east:'East','1z':'East',s:'South',south:'South','2z':'South',w:'West',west:'West','3z':'West',n:'North',north:'North','4z':'North'};
+const wind=w=>WIND[String(w).trim().toLowerCase()]||w;
+const ctx=p=>[p.round&&`${wind(p.round)} Round`,p.seat&&`${wind(p.seat)} Player`,p.turn&&`Turn ${p.turn}`].filter(Boolean).map(esc).join(', ');
+const label=p=>String(p.source||'').match(/(?:\b(?:Prob(?:lem|\.)?|Example)|例題)\s*[A-Z0-9]+\b/)?.[0]||'';
 function study(){
  const tabs=[['auto','Auto'],['due',`Due ${due().length}`],['new',`New ${fresh().length}`],['all','All']].map(([k,l])=>`<button data-mode="${k}" class="${mode===k?'on':''}">${l}</button>`).join('');
  let h=`<div class="row">${tabs}${mode==='all'?`<select id="order">${[['order','In order'],['random','Random'],['fsrs','By schedule']].map(([k,l])=>`<option value="${k}" ${order===k?'selected':''}>${l}</option>`).join('')}</select>`:''}</div>`;
  if(!q)return h+(probs.length?`<p>Nothing in this list.</p><button class="main" data-mode="all">Practise all problems</button>`:`<p>No problems yet.</p><button class="main" data-view="add">Add a problem</button> <button data-view="settings">Import problems</button>`);
  const {p,T}=q,U=q.orig?same:T,hand=shown();
- const info=[p.round&&`Round ${p.round}`,p.seat&&`Seat ${p.seat}`,p.turn&&`Turn ${p.turn}`].filter(Boolean).map(esc).join(', ');
- h+=`<div>${info} ${p.dora_tile?'Dora '+tile(tx(p.dora_tile,U))+' (indicator '+tile(step(tx(p.dora_tile,U),-1))+')':''}</div><div class="hand">${hand.map((t,i)=>tile(t,'button',(i===q.hand.length?'tsumo ':'')+(q.pick===i?'sel':''))).join('')}${meldRow(melds(p.hand),U)}</div>`;
+ h+=`<div class="prob"><div class="head">${label(p)?`<b>${esc(label(p))}</b>`:''}${ctx(p)?`<span>[${ctx(p)}]</span>`:''}<span>${p.dora_tile?'Dora '+tile(tx(p.dora_tile,U))+' (indicator '+tile(step(tx(p.dora_tile,U),-1))+')':''}</span></div><div class="hand">${hand.map((t,i)=>tile(t,'button',(i===q.hand.length?'tsumo ':'')+(q.pick===i?'sel':''))).join('')}${meldRow(melds(p.hand),U)}</div></div>`;
  if(!q.done)return h+`<button id="orig">${q.orig?'Show as practised':'Show original'}</button>`+` <button class="main" id="go" ${q.pick===null?'disabled':''}>Discard selected tile</button>`;
  const rates=q.right?['Again','Hard','Good','Easy']:['Again'];
  return h+`<h2>${q.right?'Correct':'Incorrect'}</h2><p>Answer: ${row(p.answers.map(t=>tx(t,U)))}</p><div class="box">${rich(p.explanation,U)||'No explanation saved.'}</div><p>${esc(p.source)}</p>
  <button id="orig">${q.orig?'Show as practised':'Show original'}</button>
  <div class="row">${q.m==='all'?'<button class="main" id="skip">Next problem</button>':rates.map((r,i)=>`<button data-rate="${i+1}">${r}</button>`).join('')+(q.right?'':'<button id="undo">I mis-tapped</button>')}</div>`}
-
+ 
 // ---- other screens ----
 let editing=null;
 function add(){const p=editing||{answers:[]},f=(k,l,v)=>`<label>${l}<input id="${k}" value="${esc(v)}" autocapitalize="off"></label>`;
@@ -157,13 +162,13 @@ const login=()=>`<h2>Sign in</h2><label>Email<input id="email" type="email"></la
 function render(){app.innerHTML={study,add,library,settings}[view]();
  $('#nav').innerHTML=[['study','Study'],['add','Add'],['library','Library'],['settings','Settings']].map(([k,l])=>`<button data-view="${k}" class="${view===k?'on':''}">${l}</button>`).join('')}
 async function go(v){view=v;await load();if(v==='study')next();render()}
-
+ 
 function preview(text){const raw=[JSON.parse(text)].flat(),key=o=>[o.hand,[...o.answers].sort(),o.source].join('|'),seen=new Set(probs.map(key));
  pending=[];say('');
  $('#list').innerHTML=raw.map(o=>{const c=clean(o),e=check({...c,dora:c.dora_tile}),dup=!e.length&&seen.has(key(c));
   if(!e.length&&!dup){pending.push(c);seen.add(key(c))}
-  return `<div class="box">${valid(c.hand.replace(CALL,''))?show(c.hand):esc(c.hand)}<br>Answer: ${esc(c.answers.join(' '))} ${c.dora_tile?'| Dora '+esc(c.dora_tile):''}<br>${rich(c.explanation,{...same,mark:true})}${o.unsure?.length?'<br><b>Check: '+esc([].concat(o.unsure).join('; '))+'</b>':''}${e.length?'<br><b>Will not import: '+esc(e.join(' '))+'</b>':''}${dup?'<br><b>Already in library</b>':''}</div>`}).join('')+`<button class="main" id="import">Save ${pending.length} problems</button>`}
-
+  return `<div class="box">${ctx(c)?'['+ctx(c)+']<br>':''}${valid(c.hand.replace(CALL,''))?show(c.hand):esc(c.hand)}<br>Answer: ${esc(c.answers.join(' '))} ${c.dora_tile?'| Dora '+esc(c.dora_tile):''}<br>${rich(c.explanation,{...same,mark:true})}${o.unsure?.length?'<br><b>Check: '+esc([].concat(o.unsure).join('; '))+'</b>':''}${e.length?'<br><b>Will not import: '+esc(e.join(' '))+'</b>':''}${dup?'<br><b>Already in library</b>':''}</div>`}).join('')+`<button class="main" id="import">Save ${pending.length} problems</button>`}
+ 
 // ---- events ----
 let busy=false;
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||busy)return;busy=true;b.classList.add('wait');
@@ -196,9 +201,10 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='tf'){tf=t.checked;try{localStorage.tf=tf?'1':'0'}catch{}}
  if(t.id==='order'){order=t.value;idx=0;next();render()}
  if(t.id==='file'&&t.files[0])$('#json').value=await t.files[0].text()});
-
+ 
 if(URL_.startsWith('YOUR'))app.innerHTML='<p>Add your Supabase URL and key near the top of the script in index.html.</p>';
 else{db=window.supabase.createClient(URL_,KEY);
  const {data}=await db.auth.getSession();
  if(data.session){$('#nav').hidden=false;go('study').catch(()=>{})}else app.innerHTML=login()}
 </script></body></html>
+ 
